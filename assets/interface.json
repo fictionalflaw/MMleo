@@ -518,6 +518,14 @@
         "调整消耗的BP数": {
             "cases": [
                 {
+                    "name": "不调整BP",
+                    "pipeline_override": {
+                        "Feat_BP调整": {
+                            "next": "Feat_BP调整_End"
+                        }
+                    }
+                },
+                {
                     "name": "0BP",
                     "pipeline_override": {
                         "Flag_已在目标BP": {

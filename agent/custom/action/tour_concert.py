@@ -1,10 +1,12 @@
 import json
+import re
 
 from utils import logger
 
 from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
+from maa.pipeline import JOCR, JRecognitionType
 
 
 @AgentServer.custom_action("TourConcert")
@@ -115,7 +117,53 @@ class TourConcert(CustomAction):
                                                 )
                 #回到循环开始时状态(巡演打歌界面)
         return CustomAction.RunResult(success=True)
-                
+
+    def tour_task(
+        self,
+        context: Context,
+        roi: tuple[int, int, int, int],
+        tasks: dict[str, str],
+    ) -> str | None:
+        '''
+        巡演过程中的通用任务分流入口（框架）。
+
+        在指定 roi 内做一次 OCR，把识别到的文本与 tasks 的 key（正则）逐一匹配，
+        命中即通过 context.run_task 启动对应的 entry 工作流，并返回该 entry 名；
+        未命中返回 None。
+
+        Args:
+            context: 当前任务上下文（由 run() 传入）。
+            roi: OCR 识别区域 (x, y, w, h)，与 pipeline 的 roi 同语义（左上角为原点）。
+            tasks: {识别内容正则: 工作流 entry 节点名} 的映射，按字典插入顺序优先匹配（先匹配先触发）。
+
+        Returns:
+            命中的 entry 节点名；未命中返回 None。
+        '''
+        image = context.tasker.controller.post_screencap().wait().get()
+
+        reco = context.run_recognition_direct(
+            JRecognitionType.OCR,
+            JOCR(roi=tuple(roi)),
+            image,
+        )
+        if reco is None or not reco.hit:
+            logger.info("tour_task: roi 内未识别到任何文本")
+            return None
+
+        for result in reco.filtered_results:
+            text = getattr(result, "text", "")
+            if not text:
+                continue
+            for pattern, entry in tasks.items():
+                if re.search(pattern, text):
+                    logger.info(f"tour_task: 命中「{pattern}」，启动工作流 {entry}")
+                    context.run_task(entry)
+                    return entry
+
+        texts = [getattr(r, "text", "") for r in reco.filtered_results]
+        logger.info(f"tour_task: 未匹配到任何任务，识别文本={texts}")
+        return None
+
     def Check_Completed(self,run_detail,completed_node):
         '''
         Args:
