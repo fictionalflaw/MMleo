@@ -9,7 +9,9 @@ from maa.context import Context
 from maa.pipeline import JOCR, JRecognitionType
 
 
-@AgentServer.custom_action("TourConcert")
+# 6.0.0 下重复注册会抛 RuntimeError；本文件当前未被 __init__ 导入（活跃版是 tour_concert_new.py），
+# 故暂注释注册，待验收通过后再决定启用/合并。
+# @AgentServer.custom_action("TourConcert")
 class TourConcert(CustomAction):
     def run(
         self,

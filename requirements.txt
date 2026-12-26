@@ -1,4 +1,4 @@
-maafw>=5.12.3
+maafw>=5.14.3,<6
 loguru
 pillow
 pytz
